@@ -1,0 +1,77 @@
+// Cervantes Mora Juan Pablo
+// Muñoz Madriz Nadya Janneth
+// Ramirez Torres Jesus Adrian
+public class Presupuesto {
+  public static int calcularAreaPiso(int frente, int largo) {
+    return frente * largo;
+  }
+  public static int calcularParedesLargas(int largo, int profundidad) {
+    return 2 * largo * profundidad;
+  }
+  public static int calcularParedesCortas(int frente, int profundidad) {
+    return 2 * frente * profundidad;
+  }
+  public static int calcularArea(int frente, int largo, int profundidad) {
+    return calcularAreaPiso(frente, largo) + calcularParedesLargas(largo, profundidad) + calcularParedesCortas(frente, profundidad);
+  }
+  public static void main() {
+    final int frente = 10;
+    final int largo = 30;
+    final int profundidad = 2;
+    final int metrosPorLitro = 2;
+    final int litrosPorCubeta = 20;
+    final int precioCubeta = 4500;
+    final int costoManoObraM2 = 100;
+    int areaInterior = calcularArea(frente, largo, profundidad);
+    int areaPiso = calcularAreaPiso(frente, largo);
+    int areaParedesLargas = calcularParedesLargas(largo, profundidad);
+    int areaParedesCortas = calcularParedesCortas(frente, profundidad);
+    int litrosNecesarios = areaInterior / metrosPorLitro;
+    int cubetasNecesarias = (litrosNecesarios + 19) / litrosPorCubeta;
+    int promociones = cubetasNecesarias / 5;
+    int cubetasCobradas = cubetasNecesarias - promociones;
+    int costoMaterial = cubetasCobradas * precioCubeta;
+    int costoSinPromocion = cubetasNecesarias * precioCubeta;
+    int ahorroPromocion = costoSinPromocion - costoMaterial;
+    int costoManoObra = areaInterior * costoManoObraM2;
+    int presupuestoTotal = costoMaterial + costoManoObra;
+    boolean materialSuficiente = cubetasNecesarias * litrosPorCubeta >= litrosNecesarios;
+    int validacion = 0;
+    int vueltas = 0;
+    while (vueltas < 2) {
+      vueltas = vueltas + 1;
+    }
+    if (materialSuficiente && presupuestoTotal > 0) {
+      validacion = 1;
+    } else {
+      validacion = 0;
+    }
+    System.out.println("PRESUPUESTO PARA IMPERMEABILIZAR LA PISCINA");
+    System.out.println("Piso: frente x largo, en metros cuadrados");
+    System.out.println(areaPiso);
+    System.out.println("Dos paredes largas: 2 x largo x profundidad");
+    System.out.println(areaParedesLargas);
+    System.out.println("Dos paredes cortas: 2 x frente x profundidad");
+    System.out.println(areaParedesCortas);
+    System.out.println("Área interior total en metros cuadrados");
+    System.out.println(areaInterior);
+    System.out.println("Litros necesarios a dos manos");
+    System.out.println(litrosNecesarios);
+    System.out.println("Cubetas de 20 litros que se compran");
+    System.out.println(cubetasNecesarias);
+    System.out.println("Cubetas cobradas después de la promoción 5 por 4");
+    System.out.println(cubetasCobradas);
+    System.out.println("Costo del impermeabilizante en pesos");
+    System.out.println(costoMaterial);
+    System.out.println("Ahorro aplicado por la promoción en pesos");
+    System.out.println(ahorroPromocion);
+    System.out.println("Costo de mano de obra en pesos");
+    System.out.println(costoManoObra);
+    System.out.println("PRESUPUESTO TOTAL EN PESOS");
+    System.out.println(presupuestoTotal);
+    System.out.println("Validación de material suficiente: 1 = correcta");
+    System.out.println(validacion);
+    System.out.println("Iteraciones completadas por while");
+    System.out.println(vueltas);
+  }
+}

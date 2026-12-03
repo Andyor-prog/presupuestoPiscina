@@ -1,0 +1,254 @@
+package act14_optimizacion_codigo;
+
+import java.util.ArrayList;
+import java.util.List;
+import java_cup.runtime.Symbol;
+
+parser code {:
+    private final List<Diagnostico> diagnosticos = new ArrayList<>();
+
+    public List<Diagnostico> getDiagnosticos() {
+        return new ArrayList<>(diagnosticos);
+    }
+
+    public void registrarDiagnostico(AnalizadorLexico.Token token, String mensaje) {
+        diagnosticos.add(new Diagnostico(
+                "SINTÁCTICO", token.linea, token.columna, mensaje));
+    }
+
+    @Override
+    public void syntax_error(Symbol simbolo) {
+        AnalizadorLexico.Token token = simbolo.value instanceof AnalizadorLexico.Token
+                ? (AnalizadorLexico.Token) simbolo.value : null;
+        if (token == null) {
+            diagnosticos.add(new Diagnostico(
+                    "SINTÁCTICO", 0, 0, "Error de sintaxis no recuperable."));
+        } else {
+            registrarDiagnostico(token, "Token inesperado '" + token.lexema + "'.");
+        }
+    }
+
+    @Override
+    public void report_error(String mensaje, Object informacion) {
+    }
+:};
+
+terminal AnalizadorLexico.Token
+    CLASS, PUBLIC, STATIC, INT, BOOLEAN, VOID, STRING, FINAL,
+    IF, ELSE, WHILE, RETURN, TRUE, FALSE, SYSTEM, OUT, PRINTLN,
+    IDENTIFICADOR, NUMERO, CADENA,
+    MAS, MENOS, POR, DIVIDIR, MODULO,
+    ASIGNAR, IGUAL, DIFERENTE, MENOR, MENOR_IGUAL, MAYOR, MAYOR_IGUAL,
+    Y, O, NO,
+    PARENTESIS_IZQ, PARENTESIS_DER, LLAVE_IZQ, LLAVE_DER,
+    CORCHETE_IZQ, CORCHETE_DER, PUNTO, COMA, PUNTO_COMA;
+terminal IFX, UMINUS;
+
+non terminal Ast.Programa programa;
+non terminal Ast.Tipo tipo_retorno, tipo_variable, tipo_parametro;
+non terminal Ast.Metodo metodo;
+non terminal Ast.Parametro parametro;
+non terminal Ast.Bloque bloque;
+non terminal Ast.Sentencia sentencia;
+non terminal Ast.Declaracion declaracion;
+non terminal Ast.Condicional condicional;
+non terminal Ast.Mientras mientras;
+non terminal Ast.Retornar retorno;
+non terminal Ast.Imprimir impresion;
+non terminal Ast.Expresion expresion, inicializador, expresion_retorno;
+non terminal Ast.Llamada llamada;
+non terminal Boolean publico;
+non terminal Integer modificadores;
+non terminal List metodos, parametros, parametros_opcionales;
+non terminal List sentencias, argumentos, argumentos_opcionales;
+
+precedence nonassoc IFX;
+precedence nonassoc ELSE;
+precedence left O;
+precedence left Y;
+precedence left IGUAL, DIFERENTE;
+precedence left MENOR, MENOR_IGUAL, MAYOR, MAYOR_IGUAL;
+precedence left MAS, MENOS;
+precedence left POR, DIVIDIR, MODULO;
+precedence right NO, UMINUS;
+
+start with programa;
+
+programa ::= publico:es_publica CLASS IDENTIFICADOR:nombre LLAVE_IZQ metodos:lista LLAVE_DER
+    {: RESULT = new Ast.Programa(new Ast.Clase(nombre.lexema, lista)); :}
+    ;
+
+publico ::= PUBLIC {: RESULT = Boolean.TRUE; :}
+    | {: RESULT = Boolean.FALSE; :}
+    ;
+
+metodos ::= metodos:lista metodo:nuevo
+    {: if (nuevo != null) lista.add(nuevo); RESULT = lista; :}
+    | {: RESULT = new ArrayList(); :}
+    ;
+
+metodo ::= modificadores:mods tipo_retorno:tipo IDENTIFICADOR:nombre
+    PARENTESIS_IZQ parametros_opcionales:params PARENTESIS_DER bloque:cuerpo
+    {: RESULT = new Ast.Metodo(tipo, nombre.lexema, params, cuerpo,
+            (mods & 2) != 0, nombre.linea); :}
+    | error
+    {: RESULT = null; :}
+    ;
+
+modificadores ::= modificadores:mods PUBLIC {: RESULT = mods | 1; :}
+    | modificadores:mods STATIC {: RESULT = mods | 2; :}
+    | {: RESULT = 0; :}
+    ;
+
+tipo_retorno ::= tipo_variable:tipo {: RESULT = tipo; :}
+    | VOID {: RESULT = Ast.Tipo.VOID; :}
+    ;
+
+tipo_variable ::= INT {: RESULT = Ast.Tipo.INT; :}
+    | BOOLEAN {: RESULT = Ast.Tipo.BOOLEAN; :}
+    ;
+
+tipo_parametro ::= tipo_variable:tipo {: RESULT = tipo; :}
+    | STRING CORCHETE_IZQ CORCHETE_DER {: RESULT = Ast.Tipo.STRING_ARRAY; :}
+    ;
+
+parametros_opcionales ::= parametros:lista {: RESULT = lista; :}
+    | {: RESULT = new ArrayList(); :}
+    ;
+
+parametros ::= parametros:lista COMA parametro:nuevo
+    {: lista.add(nuevo); RESULT = lista; :}
+    | parametro:nuevo
+    {: List lista = new ArrayList(); lista.add(nuevo); RESULT = lista; :}
+    ;
+
+parametro ::= tipo_parametro:tipo IDENTIFICADOR:nombre
+    {: RESULT = new Ast.Parametro(tipo, nombre.lexema, nombre.linea); :}
+    ;
+
+bloque ::= LLAVE_IZQ:apertura sentencias:lista LLAVE_DER
+    {: RESULT = new Ast.Bloque(apertura.linea, lista); :}
+    ;
+
+sentencias ::= sentencias:lista sentencia:nueva
+    {: if (nueva != null) lista.add(nueva); RESULT = lista; :}
+    | {: RESULT = new ArrayList(); :}
+    ;
+
+sentencia ::= bloque:b {: RESULT = b; :}
+    | declaracion:d {: RESULT = d; :}
+    | IDENTIFICADOR:nombre ASIGNAR expresion:valor PUNTO_COMA
+      {: RESULT = new Ast.Asignacion(nombre.linea, nombre.lexema, valor); :}
+    | condicional:c {: RESULT = c; :}
+    | mientras:m {: RESULT = m; :}
+    | retorno:r {: RESULT = r; :}
+    | impresion:i {: RESULT = i; :}
+    | llamada:l PUNTO_COMA
+      {: RESULT = new Ast.ExpresionSentencia(l.linea, l); :}
+    | PUNTO_COMA {: RESULT = null; :}
+    | error PUNTO_COMA {: RESULT = null; :}
+    ;
+
+declaracion ::= FINAL:constante tipo_variable:tipo IDENTIFICADOR:nombre
+    inicializador:valor PUNTO_COMA
+    {: RESULT = new Ast.Declaracion(constante.linea, tipo, nombre.lexema,
+            true, valor); :}
+    | tipo_variable:tipo IDENTIFICADOR:nombre inicializador:valor PUNTO_COMA
+    {: RESULT = new Ast.Declaracion(nombre.linea, tipo, nombre.lexema,
+            false, valor); :}
+    ;
+
+inicializador ::= ASIGNAR expresion:valor {: RESULT = valor; :}
+    | {: RESULT = null; :}
+    ;
+
+condicional ::= IF PARENTESIS_IZQ expresion:condicion PARENTESIS_DER
+    sentencia:entonces ELSE sentencia:sino
+    {: RESULT = new Ast.Condicional(condicion.linea, condicion, entonces, sino); :}
+    | IF PARENTESIS_IZQ expresion:condicion PARENTESIS_DER sentencia:entonces
+      {: RESULT = new Ast.Condicional(condicion.linea, condicion, entonces, null); :}
+      %prec IFX
+    ;
+
+mientras ::= WHILE PARENTESIS_IZQ expresion:condicion PARENTESIS_DER sentencia:cuerpo
+    {: RESULT = new Ast.Mientras(condicion.linea, condicion, cuerpo); :}
+    ;
+
+retorno ::= RETURN:inicio expresion_retorno:valor PUNTO_COMA
+    {: RESULT = new Ast.Retornar(inicio.linea, valor); :}
+    ;
+
+expresion_retorno ::= expresion:valor {: RESULT = valor; :}
+    | {: RESULT = null; :}
+    ;
+
+impresion ::= SYSTEM PUNTO OUT PUNTO PRINTLN PARENTESIS_IZQ expresion:valor
+    PARENTESIS_DER PUNTO_COMA
+    {: RESULT = new Ast.Imprimir(valor.linea, valor); :}
+    ;
+
+llamada ::= IDENTIFICADOR:nombre PARENTESIS_IZQ argumentos_opcionales:args PARENTESIS_DER
+    {: RESULT = new Ast.Llamada(nombre.linea, nombre.lexema, args); :}
+    ;
+
+argumentos_opcionales ::= argumentos:lista {: RESULT = lista; :}
+    | {: RESULT = new ArrayList(); :}
+    ;
+
+argumentos ::= argumentos:lista COMA expresion:nuevo
+    {: lista.add(nuevo); RESULT = lista; :}
+    | expresion:nuevo
+    {: List lista = new ArrayList(); lista.add(nuevo); RESULT = lista; :}
+    ;
+
+expresion ::= expresion:izquierda O:op expresion:derecha
+    {: RESULT = new Ast.Binaria(op.linea, izquierda, op.lexema, derecha); :}
+    | expresion:izquierda Y:op expresion:derecha
+    {: RESULT = new Ast.Binaria(op.linea, izquierda, op.lexema, derecha); :}
+    | expresion:izquierda IGUAL:op expresion:derecha
+    {: RESULT = new Ast.Binaria(op.linea, izquierda, op.lexema, derecha); :}
+    | expresion:izquierda DIFERENTE:op expresion:derecha
+    {: RESULT = new Ast.Binaria(op.linea, izquierda, op.lexema, derecha); :}
+    | expresion:izquierda MENOR:op expresion:derecha
+    {: RESULT = new Ast.Binaria(op.linea, izquierda, op.lexema, derecha); :}
+    | expresion:izquierda MENOR_IGUAL:op expresion:derecha
+    {: RESULT = new Ast.Binaria(op.linea, izquierda, op.lexema, derecha); :}
+    | expresion:izquierda MAYOR:op expresion:derecha
+    {: RESULT = new Ast.Binaria(op.linea, izquierda, op.lexema, derecha); :}
+    | expresion:izquierda MAYOR_IGUAL:op expresion:derecha
+    {: RESULT = new Ast.Binaria(op.linea, izquierda, op.lexema, derecha); :}
+    | expresion:izquierda MAS:op expresion:derecha
+    {: RESULT = new Ast.Binaria(op.linea, izquierda, op.lexema, derecha); :}
+    | expresion:izquierda MENOS:op expresion:derecha
+    {: RESULT = new Ast.Binaria(op.linea, izquierda, op.lexema, derecha); :}
+    | expresion:izquierda POR:op expresion:derecha
+    {: RESULT = new Ast.Binaria(op.linea, izquierda, op.lexema, derecha); :}
+    | expresion:izquierda DIVIDIR:op expresion:derecha
+    {: RESULT = new Ast.Binaria(op.linea, izquierda, op.lexema, derecha); :}
+    | expresion:izquierda MODULO:op expresion:derecha
+    {: RESULT = new Ast.Binaria(op.linea, izquierda, op.lexema, derecha); :}
+    | NO:op expresion:valor
+    {: RESULT = new Ast.Unaria(op.linea, op.lexema, valor); :}
+    | MENOS:op expresion:valor
+    {: RESULT = new Ast.Unaria(op.linea, op.lexema, valor); :}
+    %prec UMINUS
+    | PARENTESIS_IZQ expresion:valor PARENTESIS_DER
+    {: RESULT = valor; :}
+    | llamada:l {: RESULT = l; :}
+    | IDENTIFICADOR:nombre
+    {: RESULT = new Ast.Variable(nombre.linea, nombre.lexema); :}
+    | NUMERO:numero
+    {:
+        try {
+            RESULT = new Ast.Literal(numero.linea,
+                    Integer.parseInt(numero.lexema), Ast.Tipo.INT);
+        } catch (NumberFormatException excepcion) {
+            parser.registrarDiagnostico(numero,
+                    "El literal entero está fuera del rango de 32 bits.");
+            RESULT = new Ast.Literal(numero.linea, 0, Ast.Tipo.INT);
+        }
+    :}
+    | TRUE:valor {: RESULT = new Ast.Literal(valor.linea, true, Ast.Tipo.BOOLEAN); :}
+    | FALSE:valor {: RESULT = new Ast.Literal(valor.linea, false, Ast.Tipo.BOOLEAN); :}
+    | CADENA:valor {: RESULT = new Ast.Literal(valor.linea, valor.lexema, Ast.Tipo.STRING); :}
+    ;
